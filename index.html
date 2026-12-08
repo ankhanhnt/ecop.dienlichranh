@@ -166,8 +166,8 @@ function adm(e,t){
   const ir=impRows(),opt=s=>BANS.map(b=>`<option${b===s?' selected':''}>${esc(b)}</option>`).join('');
   const imp=U.imp?(ir.length?`<p class="note"><b>Đọc được ${ir.length} thành viên mới</b>${U.imp.length>ir.length?`, bỏ qua ${U.imp.length-ir.length} dòng trùng`:''}. Ví dụ: ${ir.slice(0,4).map(r=>esc(r.name)+' ('+esc(r.ban)+')').join(', ')}…</p><div class="f"><button class="btn" data-a="impOk">Thêm ${ir.length} thành viên</button><button class="btn s" data-a="impNo">Hủy</button></div>`:'<p class="note">Không có thành viên mới nào để thêm (tất cả đã có trong danh sách).</p>'):'';
   const mem=`<section class="as"><h3>Thành viên</h3><div class="f"><label>Thêm vào ban<select id="ib">${opt(U.ib)}</select></label><label>Tải danh sách lên (CSV hoặc Excel)<input id="fi" type="file" accept=".csv,.txt,.xlsx,.xls"></label></div><p class="note">Cột A là Họ và tên, cột B là Lớp/Khóa. Chọn ban trước rồi tải tệp lên. Nếu tệp có thêm cột C ghi tên ban thì cột C được ưu tiên. Dòng đầu có thể là tiêu đề.</p>${imp}<div class="f" style="margin-top:10px"><label>Hoặc thêm từng người<input id="mn" placeholder="Họ và tên"></label><label>Lớp/Khóa<input id="mc" placeholder="Ví dụ: 10A1"></label><label>Ban<select id="mb">${opt(U.ib)}</select></label><button class="btn s" data-a="addMem">Thêm</button></div>${bn.map(b=>`<h3 style="font-size:16px;margin-top:12px">${esc(b)} (${S.mem.filter(m=>m.ban===b).length})</h3><ul>${S.mem.filter(m=>m.ban===b).sort(nm).map(m=>`<li><span>${esc(m.name)}<small>${esc(m.cls||'')}</small></span>${arm('mem',m.id)}</li>`).join('')}</ul>`).join('')}</section>`;
-  const acc=`<section class="as"><h3>Tài khoản điểm danh và quản trị</h3><div class="f"><label>Tên hiển thị<input id="an"></label><label>Tên đăng nhập<input id="au" autocapitalize="none" placeholder="chữ thường, số"></label><label>Mật khẩu<input id="ap" type="text" autocomplete="off"></label><label>Quyền<select id="ar"><option value="hr">Nhân sự (điểm danh)</option><option value="admin">Quản trị viên</option></select></label><button class="btn" data-a="addAcc">Thêm tài khoản</button></div><ul style="margin-top:10px">${S.acc.map(a=>`<li><span>${esc(a.name)}<small>${esc(a.u)}</small></span><span><em>${a.role==='admin'?'Quản trị viên':'Nhân sự'}</em> <button class="btn s" data-a="pw" data-i="${esc(a.u)}">Đổi mật khẩu</button> ${a.u===U.acc.u?'':arm('acc',a.u)}</span></li>`).join('')}</ul></section>`;
-  return t==='evm'?ev1+ev2:mem+acc;
+  const acc=`<section class="as"><h3>Tài khoản</h3><div class="f"><label>Tên hiển thị<input id="an"></label><label>Tên đăng nhập<input id="au" autocapitalize="none" placeholder="chữ thường, số"></label><label>Mật khẩu<input id="ap" type="text" autocomplete="off"></label><label>Quyền<select id="ar"><option value="hr">Nhân sự</option><option value="admin">Quản trị viên</option></select></label><button class="btn" data-a="addAcc">Thêm tài khoản</button></div><ul style="margin-top:10px">${S.acc.map(a=>`<li><span>${esc(a.name)}<small>${esc(a.u)}</small></span><span><em>${a.role==='admin'?'Quản trị viên':'Nhân sự'}</em> <button class="btn s" data-a="pw" data-i="${esc(a.u)}">Đổi mật khẩu</button> ${a.u===U.acc.u?'':arm('acc',a.u)}</span></li>`).join('')}</ul></section>`;
+  return t==='evm'?ev1+ev2:t==='tk'?acc:mem;
 }
 function render(f){
   const ae=document.activeElement;
@@ -176,7 +176,7 @@ function render(f){
   if(U.st==='load')h+=empty('Đang tải dữ liệu…');
   else if(U.st==='err')h+=empty('Không kết nối được cơ sở dữ liệu ('+esc(U.err)+'). Hãy kiểm tra mạng và Rules của Realtime Database.');
   else{
-    const T=[['home','Trang chủ'],...(isAd()?[['evm','Quản lý sự kiện'],['hrm','Quản lý nhân sự']]:[]),...(isSt()?[['stat','Thống kê']]:[])];
+    const T=[['home','Trang chủ'],...(isAd()?[['evm','Quản lý sự kiện'],['hrm','Quản lý nhân sự'],['tk','Quản lý tài khoản']]:[]),...(isSt()?[['stat','Thống kê']]:[])];
     if(!T.some(t=>t[0]===U.tab))U.tab='home';
     if(!isSt())U.hm='avail';
     const e=cur();
@@ -192,7 +192,7 @@ function render(f){
       return `<div class="f" style="margin-bottom:8px;align-items:center"><button class="btn s" data-a="back">← Tất cả sự kiện</button><h2 style="font-size:22px">${esc(ev.name)}</h2>${isAd()?`<button class="btn s" data-a="copy" data-i="${ev.id}">Sao chép link</button>`:''}</div>${meta(ev)}${note}${tg}${grid(ev,U.hm)}`;
     };
     let b;
-    if(U.tab==='hrm')b=adm(e,'hrm');
+    if(U.tab==='hrm'||U.tab==='tk')b=adm(e,U.tab);
     else if(U.tab==='home')b=homeView();
     else if(!e)b=U.tab==='evm'?adm(null,'evm'):empty('Chưa có đợt sự kiện nào.');
     else b=U.tab==='evm'?adm(e,'evm'):stats(e);
