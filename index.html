@@ -123,7 +123,7 @@ tbody th,tfoot th,thead th.hc{box-shadow:4px 0 0 var(--card),5px 0 0 var(--line)
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 #cam{position:fixed;inset:0;z-index:50;background:var(--bg);color:var(--ink);overflow:auto;padding:max(12px,env(safe-area-inset-top)) 14px 24px}
 #cam .cw{max-width:720px;margin:0 auto;display:grid;gap:10px}#cam .ch{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-#cam .cv{position:relative;background:#000;border-radius:12px;overflow:hidden}#cam video,#cam canvas{display:block;width:100%}#cam canvas{position:absolute;inset:0;height:100%}
+#cam .cv{position:relative;background:#000;border-radius:12px;overflow:hidden}#cam video,#cam canvas{display:block;width:100%}#cam canvas{position:absolute;inset:0;height:100%}#cam .cv.mir video{transform:scaleX(-1)}
 #cam ul{list-style:none;padding:0;margin:0;display:grid;gap:6px}#cam li{display:flex;justify-content:space-between;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
 
 /* ===== Điện thoại: thu gọn cho vừa màn hình ===== */
@@ -503,14 +503,15 @@ const faceLib=()=>FL||(FL=(async()=>{
   throw new Error('Không tải được mô hình nhận diện');
 })().catch(e=>{FL=null;throw e}));
 const attSet=(eid,mid,d,v)=>{const a=S.att[eid]=S.att[eid]||{},c=a[mid]=a[mid]||{};if(v)c[d]=1;else delete c[d];U.hold=Date.now()+2500;render(1);api(v?'PUT':'DELETE',`/att/${eid}/${mid}/${d}`,v?1:undefined).catch(fail)};
-const fBox=(g,c,b,col,t)=>{const s=Math.max(14,c.cv.width/30);g.lineWidth=3;g.strokeStyle=g.fillStyle=col;g.strokeRect(b.x,b.y,b.width,b.height);if(t){g.font='600 '+s+'px sans-serif';g.shadowColor='#000';g.shadowBlur=4;g.fillText(t,b.x,Math.max(s,b.y-6));g.shadowBlur=0}};
+const fBox=(g,c,b,col,t)=>{const s=Math.max(14,c.cv.width/30);const x=c.mir?c.cv.width-b.x-b.width:b.x;g.lineWidth=3;g.strokeStyle=g.fillStyle=col;g.strokeRect(x,b.y,b.width,b.height);if(t){g.font='600 '+s+'px sans-serif';g.shadowColor='#000';g.shadowBlur=4;g.fillText(t,x,Math.max(s,b.y-6));g.shadowBlur=0}};
 function fMatch(c,desc){let b=[9,null],s=9;for(const [id,ds] of c.lab){let m=9;for(const x of ds){const d=faceapi.euclideanDistance(x,desc);if(d<m)m=d}if(m<b[0]){s=b[0];b=[m,id]}else if(m<s)s=m}return b[0]<=.5&&s-b[0]>=.04?b[1]:null}
 function camClose(){const c=CAM;if(!c)return;c.dead=1;clearTimeout(c.t);c.stream&&c.stream.getTracks().forEach(t=>t.stop());c.o.remove();CAM=null;document.body.style.overflow=''}
 async function camStart(c){
   c.stream&&c.stream.getTracks().forEach(t=>t.stop());
   const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:c.fm,width:{ideal:640},height:{ideal:480}},audio:false});
   if(c.dead){s.getTracks().forEach(t=>t.stop());return}
-  c.stream=s;c.v.srcObject=s;await c.v.play();c.cv.width=c.v.videoWidth;c.cv.height=c.v.videoHeight;
+  c.stream=s;const fm=(s.getVideoTracks()[0]?.getSettings?.()||{}).facingMode;c.mir=fm?fm!=='environment':c.fm==='user';c.cv.parentElement.classList.toggle('mir',c.mir);
+  c.v.srcObject=s;await c.v.play();c.cv.width=c.v.videoWidth;c.cv.height=c.v.videoHeight;
 }
 function camList(c){const l=c.o.querySelector('#cl');if(l)l.innerHTML=c.log.map((x,i)=>`<li><span>${esc(x.n)} <small>${x.s==='ok'?'✓ Đã điểm danh':x.s==='pre'?'Đã điểm danh trước đó':'Đã hoàn tác'}</small></span>${x.s==='ok'?`<button class="btn s" data-i="${i}">Hoàn tác</button>`:''}</li>`).join('')}
 function enrFrame(c,r,g){
