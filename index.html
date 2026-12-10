@@ -34,6 +34,16 @@ tbody th,tfoot th{text-align:left;position:sticky;left:0;background:var(--card);
 tfoot td,.sum{text-align:center;font-size:13px;color:var(--mute)}.sum b{background:var(--c);color:var(--on);border-radius:99px;padding:1px 10px;white-space:nowrap}
 .cl{min-width:60px;width:100%;height:42px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--mute);font-weight:600;font-size:14px;line-height:1.2}
 .cl.yes{background:var(--b);border-color:var(--b);color:var(--on)}.cl.no{background:var(--r);border-color:var(--r);color:var(--on)}.cl.yes small,.cl.no small{color:var(--on)}.cl:disabled{cursor:default;opacity:.6}
+/* ===== Mức "đi được trong khoảng thời gian" + hộp chọn ===== */
+.cl.part{background:var(--y);border-color:var(--y);color:var(--on)}.cl.part small{color:var(--on)}
+.sum small,tfoot td small{display:block;font-weight:400;font-size:11px}
+#dlg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+#dlg .dc{width:100%;max-width:420px;display:grid;gap:10px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-top:6px solid var(--y);border-radius:14px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+#dlg .dh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}#dlg .dh h3{font-size:19px;line-height:1.2}#dlg .dh p{color:var(--mute);font-size:13px}
+#dlg .do{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:8px 12px;text-align:left;font-weight:600;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:10px}
+#dlg .do b{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:var(--on)}#dlg .do.on{border-color:var(--ink)}
+#dlg .dt{padding:2px 0 4px 42px}
+@media(max-width:640px){#dlg{align-items:flex-end;padding:0}#dlg .dc{max-width:none;border-radius:14px 14px 0 0;padding-bottom:max(14px,env(safe-area-inset-bottom))}#dlg .dt{padding-left:0}}
 .gr{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:14px}
 .g,.as{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.g{border-top:6px solid var(--c)}
 .g h3,.hon h2{display:flex;justify-content:space-between;align-items:center;font-size:19px}
@@ -215,6 +225,7 @@ const sub=(m,b)=>esc([m.cls,b&&m.ban].filter(Boolean).join(', '));
 const impRows=()=>{const have=new Set(S.mem.map(m=>nz(m.name)+'|'+nz(m.ban))),o=[];(U.imp||[]).forEach(r=>{const x={...r,ban:r.ban||U.ib},k=nz(x.name)+'|'+nz(x.ban);if(!have.has(k)){have.add(k);o.push(x)}});return o};
 const isAd=()=>U.acc?.role==='admin',isSt=()=>!!U.acc;
 const map=(k,e,m)=>((S[k][e.id]||{})[m.id])||{};
+const isP=v=>!!v&&typeof v==='object'&&/^\d{2}:\d{2}$/.test(v.f)&&/^\d{2}:\d{2}$/.test(v.t),tm=v=>esc(v.f+'–'+v.t),pc=n=>n?`<small>+${n} theo giờ</small>`:'';
 const cnt=(e,m)=>{const a=map('att',e,m);return days(e).filter(x=>a[x.d]===1).length};
 const stat=(n,e)=>{const k=+e.kpi||0,w=+e.warn||0;return n>k?'over':n===k?'ok':n>w?'above':'alarm'};
 const ST={over:['Vượt KPI','--b'],ok:['Đủ KPI','--y'],above:['Trên báo động','--o'],alarm:['Báo động','--r']};
@@ -283,18 +294,18 @@ function tbl(e,k){
     const av=map('avail',e,m),at=map('att',e,m);
     const tds=ds.map(x=>{
       const v=av[x.d],a=at[x.d],d=`data-a="cell" data-k="${k}" data-e="${e.id}" data-m="${m.id}" data-d="${x.d}" aria-label="${esc(m.name)} ${fd(x.d)}"`;
-      if(k==='avail')return `<td><button class="cl ${v===1?'yes':v===0?'no':''}" ${d}>${v===1?'✓':v===0?'✕':'–'}</button></td>`;
-      return `<td><button class="cl ${a===1?'yes':''}" ${isSt()?'':'disabled'} ${d}>${a===1?'Có mặt':'Vắng'}<small>${v===1?'đã báo đi':v===0?(a===1?'báo bận, vẫn đến':'báo bận'):'chưa báo'}</small></button></td>`;
+      if(k==='avail'){const p=isP(v);return `<td><button class="cl ${v===1?'yes':v===0?'no':p?'part':''}" aria-haspopup="dialog" ${p?`title="Đi được từ ${esc(v.f)} đến ${esc(v.t)}"`:''} ${d}>${v===1?'✓':v===0?'✕':p?'◐':'–'}${p?`<small>${tm(v)}</small>`:''}</button></td>`}
+      return `<td><button class="cl ${a===1?'yes':''}" ${isSt()?'':'disabled'} ${d}>${a===1?'Có mặt':'Vắng'}<small>${v===1?'đã báo đi':isP(v)?'đi '+tm(v):v===0?(a===1?'báo bận, vẫn đến':'báo bận'):'chưa báo'}</small></button></td>`;
     }).join('');
     const n=cnt(e,m),s=stat(n,e);
-    const sum=k==='att'?`<b style="--c:var(${ST[s][1]})">${n}/${+e.kpi||0}</b>`:ds.filter(x=>av[x.d]===1).length+' ngày';
+    const sum=k==='att'?`<b style="--c:var(${ST[s][1]})">${n}/${+e.kpi||0}</b>`:ds.filter(x=>av[x.d]===1).length+' ngày'+pc(ds.filter(x=>isP(av[x.d])).length);
     return `<tr><th>${esc(m.name)}<small>${sub(m,q)}</small></th>${tds}<td class="sum">${sum}</td></tr>`;
   }).join('');
-  const ft=ds.map(x=>`<td>${ms.filter(m=>map(k,e,m)[x.d]===1).length}</td>`).join('');
+  const ft=ds.map(x=>`<td>${ms.filter(m=>map(k,e,m)[x.d]===1).length}${k==='avail'?pc(ms.filter(m=>isP(map(k,e,m)[x.d])).length):''}</td>`).join('');
   return `${tabs}<div class="sc" style="margin-top:0"><table><thead>${hdr(e,ds,k)}</thead><tbody>${rows}</tbody><tfoot><tr><th>${k==='att'?'Có mặt':'Đi được'}</th>${ft}<td></td></tr></tfoot></table></div>`;
 }
 function grid(e,k){
-  const note=k==='att'?(isSt()?'Bấm vào ô để điểm danh. Thành viên báo bận mà vẫn đến thì vẫn điểm danh được.':'Chỉ tài khoản Nhân sự và quản trị viên được điểm danh. Hãy đăng nhập ở góc trên.'):'Gõ tên của bạn, rồi bấm vào ô để đổi: ✓ đi được, ✕ không đi được, – chưa điền.';
+  const note=k==='att'?(isSt()?'Bấm vào ô để điểm danh. Thành viên báo bận mà vẫn đến thì vẫn điểm danh được.':'Chỉ tài khoản Nhân sự và quản trị viên được điểm danh. Hãy đăng nhập ở góc trên.'):'Gõ tên của bạn, rồi bấm vào ô để chọn: ✓ đi được, ◐ đi được trong khoảng thời gian (sẽ hiện ô nhập giờ), ✕ không đi được, – chưa điền.';
   return `<input id="q" class="srch" type="search" enterkeyhint="search" autocomplete="off" placeholder="Gõ tên để tìm nhanh…" value="${esc(U.q)}"><p class="note">${note}<span class="hint"> Vuốt ngang bảng để xem thêm ngày.</span></p><div id="tb">${tbl(e,k)}</div>`;
 }
 function stats(e){
@@ -398,11 +409,55 @@ function render(f){
 }
 function cell(k,eid,mid,d){
   if(!S.ev.some(y=>y.id===eid)||(k==='att'&&!isSt()))return;
-  const a=S[k][eid]=S[k][eid]||{},c=a[mid]=a[mid]||{};let v=c[d];
-  v=k==='avail'?(v===1?0:v===0?null:1):(v===1?null:1);
+  if(k==='avail')return availDlg(eid,mid,d);const a=S[k][eid]=S[k][eid]||{},c=a[mid]=a[mid]||{};let v=c[d];
+  v=v===1?null:1;
   if(v===null)delete c[d];else c[d]=v;
   U.hold=Date.now()+2500;render(1);
   api(v===null?'DELETE':'PUT',`/${k}/${eid}/${mid}/${d}`,v===null?undefined:v).catch(fail);
+}
+function availSet(eid,mid,d,v){
+  const a=S.avail[eid]=S.avail[eid]||{},c=a[mid]=a[mid]||{};
+  if(v===null)delete c[d];else c[d]=v;
+  U.hold=Date.now()+2500;render(1);
+  api(v===null?'DELETE':'PUT',`/avail/${eid}/${mid}/${d}`,v===null?undefined:v).catch(fail);
+}
+function availDlg(eid,mid,d){
+  const e=S.ev.find(y=>y.id===eid),m=S.mem.find(y=>y.id===mid),x=e&&days(e).find(y=>y.d===d);
+  if(!m||!x)return;
+  const old=map('avail',e,m)[d],p0=isP(old),sn=dn(e,x),o=document.createElement('div'),q=s=>o.querySelector(s);
+  const op=(v,c,s,t,on)=>`<button type="button" class="do${on?' on':''}" data-v="${v}" aria-pressed="${!!on}" style="--c:var(${c})"><b aria-hidden="true">${s}</b>${t}</button>`;
+  o.id='dlg';
+  o.innerHTML=`<div class="dc" role="dialog" aria-modal="true" aria-labelledby="dlt"><div class="dh"><div><h3 id="dlt">${esc(m.name)}</h3><p>${fd(d)}${sn?' · '+esc(sn):''}</p></div><button type="button" class="btn s" data-v="x" aria-label="Đóng">✕</button></div>`
+    +op('1','--b','✓','Đi được',old===1)+op('p','--y','◐','Đi được trong khoảng thời gian',p0)
+    +`<div class="dt"${p0?'':' hidden'}><div class="f"><label>Từ giờ<input type="time" id="dtf" value="${p0?esc(old.f):''}"></label><label>Đến giờ<input type="time" id="dtt" value="${p0?esc(old.t):''}"></label><button type="button" class="btn" data-v="s">Lưu</button></div><p class="note" id="dte" role="alert"></p></div>`
+    +op('0','--r','✕','Không đi được',old===0)+`<button type="button" class="btn s" data-v="n">Bỏ chọn (chưa điền)</button></div>`;
+  const close=()=>{o.remove();document.body.style.overflow='';const n=A.querySelector(`[data-a="cell"][data-k="avail"][data-m="${mid}"][data-d="${d}"]`);if(n)n.focus({preventScroll:true})};
+  const done=v=>{availSet(eid,mid,d,v);close()};
+  o.onclick=ev=>{
+    if(ev.target===o)return close();
+    const b=ev.target.closest('[data-v]'),v=b&&b.dataset.v;
+    if(!v)return;
+    if(v==='x')close();
+    else if(v==='1')done(1);
+    else if(v==='0')done(0);
+    else if(v==='n')done(null);
+    else if(v==='p'){const bp=q('[data-v="p"]');bp.classList.add('on');bp.setAttribute('aria-pressed','true');q('.dt').hidden=false;q('#dtf').focus()}
+    else if(v==='s'){
+      const f=q('#dtf').value,t=q('#dtt').value,er=q('#dte');
+      if(!f||!t)er.textContent='Hãy nhập cả giờ bắt đầu và giờ kết thúc.';
+      else if(f>=t)er.textContent='Giờ kết thúc phải sau giờ bắt đầu.';
+      else done({f,t});
+    }
+  };
+  o.onkeydown=ev=>{
+    if(ev.key==='Escape')return close();
+    if(ev.key==='Enter'&&ev.target.type==='time'){ev.preventDefault();q('[data-v="s"]').click();return}
+    if(ev.key!=='Tab')return;
+    const fs=[...o.querySelectorAll('button,input')].filter(n=>!n.closest('[hidden]')),h0=fs[0],h1=fs[fs.length-1];
+    if(ev.shiftKey&&document.activeElement===h0){ev.preventDefault();h1.focus()}
+    else if(!ev.shiftKey&&document.activeElement===h1){ev.preventDefault();h0.focus()}
+  };
+  document.body.appendChild(o);document.body.style.overflow='hidden';q('.do').focus();
 }
 async function login(u,p){
   try{
