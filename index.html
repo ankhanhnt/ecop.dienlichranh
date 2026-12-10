@@ -124,6 +124,7 @@ tbody th,tfoot th,thead th.hc{box-shadow:4px 0 0 var(--card),5px 0 0 var(--line)
 #cam{position:fixed;inset:0;z-index:50;background:var(--bg);color:var(--ink);overflow:auto;padding:max(12px,env(safe-area-inset-top)) 14px 24px}
 #cam .cw{max-width:720px;margin:0 auto;display:grid;gap:10px}#cam .ch{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 #cam .cv{position:relative;background:#000;border-radius:12px;overflow:hidden}#cam video,#cam canvas{display:block;width:100%}#cam canvas{position:absolute;inset:0;height:100%}
+#cam .btn.s.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #cam ul{list-style:none;padding:0;margin:0;display:grid;gap:6px}#cam li{display:flex;justify-content:space-between;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
 </style></head>
 <body><div id="app"></div><div id="t" role="status" hidden></div>
@@ -131,7 +132,7 @@ tbody th,tfoot th,thead th.hc{box-shadow:4px 0 0 var(--card),5px 0 0 var(--line)
 const DB='https://dangkylichranhlamprops-default-rtdb.asia-southeast1.firebasedatabase.app';
 const SEED={"u": "eventclubofphc", "name": "EVENT CLUB OF PHC", "salt": "e3ee9f600f34fc03", "hash": "3b6a48319ad28370f6b33180e4266e142a14216bab7ab89717ab24eb595d91f4"};
 const $=s=>document.querySelector(s),A=$('#app');
-const S={ev:[],mem:[],avail:{},att:{},acc:[]},U={open:false,tab:'home',hm:'avail',bk:{f:'',t:'',wd:[],n:'',l:''},ev:null,ban:null,q:'',st:'load',arm:null,acc:null,lg:false,imp:null,ia:null,ir:'hr',ib:'Nhân sự',hold:0};
+const S={ev:[],mem:[],avail:{},att:{},acc:[]},U={open:false,tab:'home',hm:'avail',bk:{f:'',t:'',wd:[],n:'',l:''},ev:null,od:{evm:false,stat:false},ban:null,q:'',st:'load',arm:null,acc:null,lg:false,imp:null,ia:null,ir:'hr',ib:'Nhân sự',hold:0};
 const C=['--y','--o','--b','--r'],WD=['CN','T2','T3','T4','T5','T6','T7'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const nz=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
@@ -282,7 +283,7 @@ function adm(e,t){
   const ia=U.ia,iaN=ia?ia.rows.length:0,iaAd=ia?ia.rows.filter(r=>(r.role||U.ir)==='admin').length:0,iaSk=ia?[ia.dup?ia.dup+' dòng trùng tên đăng nhập hoặc đã có tài khoản':'',ia.bad?ia.bad+' dòng thiếu thông tin':''].filter(Boolean).join(', '):'',iaSkip=iaSk?', bỏ qua '+iaSk:'';
   const impA=ia?(iaN?`<p class="note"><b>Đọc được ${iaN} tài khoản mới</b>${iaSkip}. Quyền: ${iaAd} quản trị viên, ${iaN-iaAd} nhân sự. Ví dụ: ${ia.rows.slice(0,4).map(r=>esc(r.name)+' ('+esc(r.u)+')').join(', ')}…</p><div class="f"><button class="btn" data-a="iaOk">Tạo ${iaN} tài khoản</button><button class="btn s" data-a="iaNo">Hủy</button></div>`:`<p class="note">Không có tài khoản mới nào để tạo${iaSkip}.</p>`):'';
   const acc=`<section class="as"><h3>Tài khoản</h3><div class="f"><label>Tên hiển thị<input id="an"></label><label>Tên đăng nhập<input id="au" autocapitalize="none" placeholder="không giới hạn ký tự"></label><label>Mật khẩu<input id="ap" type="text" autocomplete="off" placeholder="không giới hạn ký tự"></label><label>Quyền<select id="ar"><option value="hr">Nhân sự</option><option value="admin">Quản trị viên</option></select></label><button class="btn" data-a="addAcc">Thêm tài khoản</button></div><h3 style="font-size:16px;margin-top:12px">Tạo hàng loạt từ tệp</h3><div class="f"><label>Quyền mặc định<select id="ir"><option value="hr"${U.ir==='hr'?' selected':''}>Nhân sự</option><option value="admin"${U.ir==='admin'?' selected':''}>Quản trị viên</option></select></label><label>Tải danh sách lên (CSV hoặc Excel)<input id="fa" type="file" accept=".csv,.txt,.xlsx,.xls"></label></div><p class="note">Cột A là Tên hiển thị, cột B là Tên đăng nhập, cột C là Mật khẩu. Cột D (không bắt buộc) ghi quyền: “admin” hoặc “nhân sự”, bỏ trống thì dùng quyền mặc định ở trên. Dòng đầu có thể là tiêu đề. Không giới hạn ký tự hay độ dài; tên đăng nhập không phân biệt chữ hoa, chữ thường. Với tệp CSV, mật khẩu có dấu phẩy, chấm phẩy hoặc dấu nháy kép nên đặt trong dấu nháy kép (tệp Excel thì không cần).</p>${impA}<ul style="margin-top:10px">${S.acc.map(a=>`<li><span>${esc(a.name)}<small>${esc(a.u)}</small></span><span><em>${a.role==='admin'?'Quản trị viên':'Nhân sự'}</em> <button class="btn s" data-a="pw" data-i="${esc(a.k)}" data-u="${esc(a.u)}">Đổi mật khẩu</button> ${a.u===U.acc.u?'':arm('acc',a.k)}</span></li>`).join('')}</ul></section>`;
-  return t==='evm'?ev1+ev2:t==='tk'?acc:mem;
+  return t==='evc'?ev1:t==='evm'?ev2:t==='tk'?acc:mem;
 }
 function fitSc(){const s=document.querySelector('.sc');if(!s)return;const t=s.getBoundingClientRect().top+scrollY,v=innerHeight,a=v-t-14;s.style.maxHeight=Math.max(a>=420?a:v-28,240)+'px'}
 function render(f){
@@ -297,8 +298,7 @@ function render(f){
     if(!isSt())U.hm='avail';
     const e=cur();
     const meta=e=>`<p class="meta">KPI ${+e.kpi||0} buổi. Báo động khi đi ${+e.warn||0} buổi trở xuống. Có ${(e.days||[]).length} buổi làm.</p>`;
-    const pills=e&&(U.tab==='evm'||U.tab==='stat')?`<nav class="pills">${S.ev.map(x=>`<button data-a="ev" data-i="${x.id}" class="${x.id===e.id?'on':''}">${esc(x.name)}</button>`).join('')}</nav>${meta(e)}`:'';
-    const nav=T.length>1?`<nav class="nav">${T.map(t=>`<button data-a="tab" data-i="${t[0]}" class="${t[0]===U.tab?'on':''}">${t[1]}</button>`).join('')}</nav>`:'';
+        const nav=T.length>1?`<nav class="nav">${T.map(t=>`<button data-a="tab" data-i="${t[0]}" class="${t[0]===U.tab?'on':''}">${t[1]}</button>`).join('')}</nav>`:'';
     const homeView=()=>{
       if(!S.ev.length)return empty(isAd()?'Chưa có sự kiện nào. Hãy vào tab Quản lý sự kiện để tạo đợt đầu tiên.':'Chưa có sự kiện nào. Hãy chờ ban tổ chức tạo sự kiện.');
       const ev=S.ev.find(x=>x.id===U.ev);
@@ -307,12 +307,19 @@ function render(f){
       const tg=isSt()?`<div class="pills" style="margin-bottom:6px">${[['avail','Điền lịch rảnh'],['att','Điểm danh']].map(([k,l])=>`<button data-a="hm" data-i="${k}" class="${U.hm===k?'on':''}">${l}</button>`).join('')}</div>${U.hm==='att'?`<div style="margin-bottom:8px"><button class="btn s" data-a="camAtt">📷 Điểm danh bằng khuôn mặt</button></div>`:''}`:'';
       return `<div class="f" style="margin-bottom:8px;align-items:center"><button class="btn s" data-a="back">← Tất cả sự kiện</button><h2 style="font-size:22px">${esc(ev.name)}</h2>${isAd()?`<button class="btn s" data-a="copy" data-i="${ev.id}">Sao chép link</button>`:''}</div>${meta(ev)}${note}${tg}${grid(ev,U.hm)}`;
     };
+    const sel=(tt,title,view)=>{
+      const ev=U.od[tt]?S.ev.find(x=>x.id===U.ev):null;
+      if(ev)return `<div class="f" style="margin-bottom:8px;align-items:center"><button class="btn s" data-a="unpick" data-t="${tt}">← Tất cả sự kiện</button><h2 style="font-size:22px">${esc(ev.name)}</h2></div>${meta(ev)}${view(ev)}`;
+      const top=tt==='evm'?adm(null,'evc'):'';
+      if(!S.ev.length)return top+empty(tt==='evm'?'Chưa có đợt sự kiện nào. Hãy tạo đợt đầu tiên ở trên.':'Chưa có đợt sự kiện nào.');
+      return `${top}<h2 style="font-size:20px;margin-bottom:12px">${title}</h2><div class="evg">${S.ev.map((x,i)=>`<div class="evc"><button class="open" style="--c:var(${C[i%4]})" data-a="pick" data-t="${tt}" data-i="${x.id}">${esc(x.name)}</button></div>`).join('')}</div>`;
+    };
     let b;
     if(U.tab==='hrm'||U.tab==='tk')b=adm(e,U.tab);
     else if(U.tab==='home')b=homeView();
-    else if(!e)b=U.tab==='evm'?adm(null,'evm'):empty('Chưa có đợt sự kiện nào.');
-    else b=U.tab==='evm'?adm(e,'evm'):stats(e);
-    h+=`<main>${pills}${nav}${b}</main>`;
+    else if(U.tab==='evm')b=sel('evm','Chọn sự kiện để quản lý',ev=>adm(ev,'evm'));
+    else b=sel('stat','Chọn sự kiện để xem thống kê',ev=>stats(ev));
+    h+=`<main>${nav}${b}</main>`;
   }
   const keep=U.rs?[]:[...A.querySelectorAll('.sc,.nav')].map(n=>[n.classList[0],n.scrollLeft,n.scrollTop]);
   const fc=ae&&ae.dataset&&ae.dataset.a==='cell'?{...ae.dataset}:null;
@@ -428,14 +435,20 @@ const faceLib=()=>FL||(FL=(async()=>{
   throw new Error('Không tải được mô hình nhận diện');
 })().catch(e=>{FL=null;throw e}));
 const attSet=(eid,mid,d,v)=>{const a=S.att[eid]=S.att[eid]||{},c=a[mid]=a[mid]||{};if(v)c[d]=1;else delete c[d];U.hold=Date.now()+2500;render(1);api(v?'PUT':'DELETE',`/att/${eid}/${mid}/${d}`,v?1:undefined).catch(fail)};
-const fBox=(g,c,b,col,t)=>{const s=Math.max(14,c.cv.width/30);g.lineWidth=3;g.strokeStyle=g.fillStyle=col;g.strokeRect(b.x,b.y,b.width,b.height);if(t){g.font='600 '+s+'px sans-serif';g.shadowColor='#000';g.shadowBlur=4;g.fillText(t,b.x,Math.max(s,b.y-6));g.shadowBlur=0}};
+const fBox=(g,c,b,col,t)=>{const s=Math.max(14,c.cv.width/30),x=c.mir?c.cv.width-b.x-b.width:b.x;g.lineWidth=3;g.strokeStyle=g.fillStyle=col;g.strokeRect(x,b.y,b.width,b.height);if(t){g.font='600 '+s+'px sans-serif';g.shadowColor='#000';g.shadowBlur=4;g.fillText(t,x,Math.max(s,b.y-6));g.shadowBlur=0}};
+const fOpt=c=>new faceapi.TinyFaceDetectorOptions({inputSize:c.fm==='environment'?416:320,scoreThreshold:.5});
+const camPref=()=>{try{return localStorage.getItem('ecop_cam')==='environment'?'environment':'user'}catch{return 'user'}};
 function fMatch(c,desc){let b=[9,null],s=9;for(const [id,ds] of c.lab){let m=9;for(const x of ds){const d=faceapi.euclideanDistance(x,desc);if(d<m)m=d}if(m<b[0]){s=b[0];b=[m,id]}else if(m<s)s=m}return b[0]<=.5&&s-b[0]>=.04?b[1]:null}
 function camClose(){const c=CAM;if(!c)return;c.dead=1;clearTimeout(c.t);c.stream&&c.stream.getTracks().forEach(t=>t.stop());c.o.remove();CAM=null;document.body.style.overflow=''}
 async function camStart(c){
-  c.stream&&c.stream.getTracks().forEach(t=>t.stop());
-  const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:c.fm,width:{ideal:640},height:{ideal:480}},audio:false});
+  c.stream&&c.stream.getTracks().forEach(t=>t.stop());c.stream=null;
+  const rear=c.fm==='environment',s=await navigator.mediaDevices.getUserMedia({video:{facingMode:c.fm,width:{ideal:rear?960:640},height:{ideal:rear?720:480}},audio:false});
   if(c.dead){s.getTracks().forEach(t=>t.stop());return}
+  const f=s.getVideoTracks()[0].getSettings().facingMode;
+  c.mir=f?f==='user':c.fm==='user';
+  c.v.style.transform=c.mir?'scaleX(-1)':'';
   c.stream=s;c.v.srcObject=s;await c.v.play();c.cv.width=c.v.videoWidth;c.cv.height=c.v.videoHeight;
+  if(window.faceapi&&c.opt)c.opt=fOpt(c);
 }
 function camList(c){const l=c.o.querySelector('#cl');if(l)l.innerHTML=c.log.map((x,i)=>`<li><span>${esc(x.n)} <small>${x.s==='ok'?'✓ Đã điểm danh':x.s==='pre'?'Đã điểm danh trước đó':'Đã hoàn tác'}</small></span>${x.s==='ok'?`<button class="btn s" data-i="${i}">Hoàn tác</button>`:''}</li>`).join('')}
 function enrFrame(c,r,g){
@@ -473,14 +486,21 @@ async function camOpen(mode,arg){
   camClose();
   const t=new Date(),k=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0'),ds=att?days(e):[],pre=ds.find(x=>x.d.slice(0,10)===k),o=document.createElement('div');
   o.id='cam';
-  o.innerHTML=`<div class="cw"><div class="ch"><h2 style="font-size:20px">${att?'Điểm danh khuôn mặt – '+esc(e.name):'Đăng ký khuôn mặt – '+esc(m.name)}</h2><span class="f"><button class="btn s" id="cf">Đổi camera</button><button class="btn" id="cx">Đóng</button></span></div>`+
+  o.innerHTML=`<div class="cw"><div class="ch"><h2 style="font-size:20px">${att?'Điểm danh khuôn mặt – '+esc(e.name):'Đăng ký khuôn mặt – '+esc(m.name)}</h2><span class="f"><button class="btn s" id="cfu">Camera trước</button><button class="btn s" id="cfe">Camera sau</button><button class="btn" id="cx">Đóng</button></span></div>`+
   (att?`<label>Buổi điểm danh<select id="cd"><option value="">— Chọn buổi —</option>${ds.map(x=>`<option value="${esc(x.d)}"${pre&&pre.d===x.d?' selected':''}>${fd(x.d)}${dn(e,x)?' – '+esc(dn(e,x)):''}</option>`).join('')}</select></label>`:`<p class="note">Chụp 3 đến 5 tấm: nhìn thẳng, hơi nghiêng trái, hơi nghiêng phải, hơi ngẩng, hơi cúi. Chỉ để một người trong khung, đủ sáng, không đeo khẩu trang.</p>`)+
   `<div class="cv"><video id="cvd" playsinline muted></video><canvas id="cvc"></canvas></div><p class="note" id="cst">Đang mở camera…</p>`+
   (att?`<ul id="cl"></ul>`:`<label style="display:flex;gap:8px;align-items:flex-start;color:var(--ink);font-size:13px"><input type="checkbox" id="cc" style="margin-top:3px">Thành viên đã đồng ý cho lưu dữ liệu khuôn mặt (nếu dưới 16 tuổi cần phụ huynh đồng ý).</label><div class="f"><button class="btn" id="cp">Chụp (0/5)</button><button class="btn" id="cs" disabled>Lưu</button><button class="btn s" id="cz">Chụp lại</button></div>`)+`</div>`;
   document.body.appendChild(o);document.body.style.overflow='hidden';
-  const q=s=>o.querySelector(s),c=CAM={o,mode,v:q('#cvd'),cv:q('#cvc'),st:q('#cst'),fm:'user',h:{},done:new Set(),log:[],S:[],last:null,eid:att?e.id:null,day:pre?pre.d:null};
+  const q=s=>o.querySelector(s),c=CAM={o,mode,v:q('#cvd'),cv:q('#cvc'),st:q('#cst'),fm:camPref(),h:{},done:new Set(),log:[],S:[],last:null,eid:att?e.id:null,day:pre?pre.d:null};
   q('#cx').onclick=camClose;
-  q('#cf').onclick=()=>{c.fm=c.fm==='user'?'environment':'user';camStart(c).catch(()=>{c.st.textContent='Không đổi được camera.'})};
+  const upFm=()=>{q('#cfu').classList.toggle('on',c.fm==='user');q('#cfe').classList.toggle('on',c.fm==='environment')};
+  const setFm=async fm=>{
+    if(c.fm===fm&&c.stream)return;
+    const old=c.fm;c.fm=fm;upFm();
+    try{await camStart(c);try{localStorage.setItem('ecop_cam',fm)}catch{}}
+    catch{c.fm=old;upFm();try{await camStart(c)}catch{}toast('Thiết bị này không mở được camera '+(fm==='user'?'trước':'sau')+'.')}
+  };
+  q('#cfu').onclick=()=>setFm('user');q('#cfe').onclick=()=>setFm('environment');upFm();
   if(att){
     q('#cd').onchange=ev=>{c.day=ev.target.value||null;c.done.clear();c.h={};c.log=[];camList(c)};
     q('#cl').onclick=ev=>{const b=ev.target.closest('button'),x=b&&c.log[+b.dataset.i];if(x&&x.s==='ok'){x.s='undo';attSet(c.eid,x.id,c.day,0);camList(c)}};
@@ -492,11 +512,15 @@ async function camOpen(mode,arg){
       try{await api('PUT','/faces/'+enc(arg),{d:await Promise.all(c.S.map(a=>{const s=a.map(x=>x.toFixed(4)).join(',');return c.fk?fEnc(c.fk,s):s})),ts:Date.now()});await api('PATCH','/members/'+enc(arg),{fc:c.S.length});toast('Đã lưu khuôn mặt cho '+m.name+'.');camClose();await poll()}catch(x){fail(x)}
     };
   }
-  try{await camStart(c)}catch{c.st.textContent='Không mở được camera. Hãy cho phép truy cập camera cho trang này.';return}
+  try{await camStart(c)}catch{
+    let ok=false;
+    if(c.fm==='environment'){c.fm='user';upFm();try{await camStart(c);ok=true}catch{}}
+    if(!ok){c.st.textContent='Không mở được camera. Hãy cho phép truy cập camera cho trang này.';return}
+  }
   if(c.dead)return;
   c.st.textContent='Đang tải mô hình nhận diện (lần đầu có thể mất vài giây)…';
   try{
-    await faceLib();c.opt=new faceapi.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:.5});c.fk=await faceKey();
+    await faceLib();c.opt=fOpt(c);c.fk=await faceKey();
     if(att){
       const fs=await api('GET','/faces')||{};c.lab=new Map();
       for(const x of S.mem){const d=fs[x.id]&&fs[x.id].d;if(d){const a=await faceVec(d,c.fk);if(a.length)c.lab.set(x.id,a)}}
@@ -509,12 +533,12 @@ document.addEventListener('click',x=>{
   const b=x.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,d=b.dataset,e=cur(),v=id=>$('#'+id).value.trim();
   if(a!=='del')U.arm=null;
-  if(['tab','open','back','ban','ev','hm'].includes(a))U.rs=1;
-  if(a==='tab'){U.tab=d.i;if(d.i==='home'){U.open=false;history.replaceState(null,'',location.href.split('#')[0])}}else if(a==='open'){U.ev=d.i;U.open=true;U.q='';history.replaceState(null,'','#ev='+d.i)}else if(a==='back'){U.open=false;U.q='';history.replaceState(null,'',location.href.split('#')[0])}else if(a==='copy'){copyTxt(link(d.i));return}else if(a==='hm')U.hm=d.i;else if(a==='wdp')U.bk.wd=d.i?d.i.split(',').map(Number):[];else if(a==='ev')U.ev=d.i;else if(a==='ban')U.ban=d.i;
+  if(['tab','open','back','ban','pick','unpick','hm'].includes(a))U.rs=1;
+  if(a==='tab'){U.tab=d.i;U.od.evm=U.od.stat=false;if(d.i==='home'){U.open=false;history.replaceState(null,'',location.href.split('#')[0])}}else if(a==='open'){U.ev=d.i;U.open=true;U.q='';history.replaceState(null,'','#ev='+d.i)}else if(a==='back'){U.open=false;U.q='';history.replaceState(null,'',location.href.split('#')[0])}else if(a==='copy'){copyTxt(link(d.i));return}else if(a==='hm')U.hm=d.i;else if(a==='wdp')U.bk.wd=d.i?d.i.split(',').map(Number):[];else if(a==='pick'){U.ev=d.i;U.od[d.t]=true;U.q=''}else if(a==='unpick'){U.od[d.t]=false;U.q=''}else if(a==='ban')U.ban=d.i;
   else if(a==='cell')return cell(d.k,d.e,d.m,d.d);
   else if(a==='lg'){U.lg=!U.lg;render(1);return $('#lu')?.focus()}
   else if(a==='out'){U.acc=null;FK=null;try{localStorage.removeItem('ecop_auth')}catch{}}
-  else if(a==='addEv'){if(!v('en'))return toast('Hãy nhập tên đợt.');const id=uid();w('PUT','/events/'+id,{name:v('en'),kpi:+v('ek')||0,warn:+v('ew')||0,ts:Date.now()});U.ev=id}
+  else if(a==='addEv'){if(!v('en'))return toast('Hãy nhập tên đợt.');const id=uid();w('PUT','/events/'+id,{name:v('en'),kpi:+v('ek')||0,warn:+v('ew')||0,ts:Date.now()});U.ev=id;U.od.evm=true}
   else if(a==='saveTh'){w('PATCH','/events/'+e.id,{kpi:+v('uk')||0,warn:+v('uw')||0});toast('Đã lưu ngưỡng.')}
   else if(a==='saveNote'){w('PATCH','/events/'+e.id,{note:$('#nt').value.trim()});toast('Đã lưu note tổng.')}
   else if(a==='addDay'){if(!v('dd'))return toast('Hãy chọn ngày.');if((e.days||[]).some(y=>y.d.slice(0,10)===v('dd')&&y.n===v('dn')))return toast('Buổi này (cùng ngày, cùng ghi chú) đã có. Hãy đổi ghi chú để thêm ca khác.');w('PUT',`/events/${e.id}/days/${nextKey(v('dd'),new Set((e.days||[]).map(y=>y.d)))}`,{n:v('dn')})}
