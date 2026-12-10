@@ -152,9 +152,6 @@ tbody th,tfoot th,thead th.hc{box-shadow:4px 0 0 var(--card),5px 0 0 var(--line)
  .ntc{padding:8px 10px;margin-bottom:8px;border-left-width:5px}
  .ntc h3{font-size:14px;margin-bottom:2px}
  .ntc p{font-size:13px;line-height:1.35}
- .ntc:not(.x) p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
- .ntc.more::after{content:'Chạm để xem thêm ▾';display:block;color:var(--mute);font-size:11.5px;margin-top:2px}
- .ntc.x::after{content:'Thu gọn ▴';display:block;color:var(--mute);font-size:11.5px;margin-top:2px}
  .pills{gap:6px}.pills button{font-size:14px;padding:2px 12px;min-height:32px}
  .srch{min-height:38px;padding:5px 10px}
  .note{font-size:11.5px;margin:4px 0 6px;line-height:1.35}
@@ -352,7 +349,6 @@ function adm(e,t){
   return t==='evc'?ev1:t==='evm'?ev2:t==='tk'?acc:mem;
 }
 function fitSc(){
-  document.querySelectorAll('.ntc').forEach(n=>{const p=n.querySelector('p');n.classList.toggle('more',!!p&&!n.classList.contains('x')&&p.scrollHeight>p.clientHeight+2)});
   const s=document.querySelector('.sc');if(!s)return;
   const t=s.getBoundingClientRect().top+scrollY,v=innerHeight,a=v-t-14,th=s.querySelector('tbody th');
   s.style.maxHeight=Math.max(a>=420?a:v-28,240)+'px';
@@ -375,7 +371,7 @@ function render(f){
       if(!S.ev.length)return empty(isAd()?'Chưa có sự kiện nào. Hãy vào tab Quản lý sự kiện để tạo đợt đầu tiên.':'Chưa có sự kiện nào. Hãy chờ ban tổ chức tạo sự kiện.');
       const ev=S.ev.find(x=>x.id===U.ev);
       if(!(U.open&&ev))return `<h2 style="font-size:20px;margin-bottom:12px">Chọn sự kiện để điền lịch</h2><div class="evg">${S.ev.map((x,i)=>`<div class="evc"><button class="open" style="--c:var(${C[i%4]})" data-a="open" data-i="${x.id}">${esc(x.name)}</button>${isAd()?`<button class="btn s" data-a="copy" data-i="${x.id}">Sao chép link sự kiện</button>`:''}</div>`).join('')}</div>`;
-      const note=ev.note&&ev.note.trim()?`<section class="ntc${U.nx?' x':''}" data-a="ntcT"><h3>📌 Thông tin quan trọng</h3><p>${esc(ev.note)}</p></section>`:'';
+      const note=ev.note&&ev.note.trim()?`<section class="ntc"><h3>📌 Thông tin quan trọng</h3><p>${esc(ev.note)}</p></section>`:'';
       const tg=isSt()?`<div class="pills" style="margin-bottom:6px">${[['avail','Điền lịch rảnh'],['att','Điểm danh']].map(([k,l])=>`<button data-a="hm" data-i="${k}" class="${U.hm===k?'on':''}">${l}</button>`).join('')}</div>${U.hm==='att'?`<div style="margin-bottom:8px"><button class="btn s" data-a="camAtt">📷 Điểm danh bằng khuôn mặt</button></div>`:''}`:'';
       return `<div class="f" style="margin-bottom:8px;align-items:center"><button class="btn s" data-a="back">← Tất cả sự kiện</button><h2 style="font-size:22px">${esc(ev.name)}</h2>${isAd()?`<button class="btn s" data-a="copy" data-i="${ev.id}">Sao chép link</button>`:''}</div>${meta(ev)}${note}${tg}${grid(ev,U.hm)}`;
     };
@@ -590,7 +586,6 @@ document.addEventListener('click',x=>{
   if(a!=='del')U.arm=null;
   if(['tab','open','back','ban','pick','unpick','hm'].includes(a))U.rs=1;
   if(a==='tab'){U.tab=d.i;U.od.evm=U.od.stat=false;if(d.i==='home'){U.open=false;history.replaceState(null,'',location.href.split('#')[0])}}else if(a==='open'){U.ev=d.i;U.open=true;U.q='';history.replaceState(null,'','#ev='+d.i)}else if(a==='back'){U.open=false;U.q='';history.replaceState(null,'',location.href.split('#')[0])}else if(a==='copy'){copyTxt(link(d.i));return}else if(a==='hm')U.hm=d.i;else if(a==='wdp')U.bk.wd=d.i?d.i.split(',').map(Number):[];else if(a==='pick'){U.ev=d.i;U.od[d.t]=true;U.q=''}else if(a==='unpick'){U.od[d.t]=false;U.q=''}else if(a==='ban')U.ban=d.i;
-  else if(a==='ntcT')U.nx=!U.nx;
   else if(a==='cell')return cell(d.k,d.e,d.m,d.d);
   else if(a==='lg'){U.lg=!U.lg;render(1);return $('#lu')?.focus()}
   else if(a==='out'){U.acc=null;FK=null;try{localStorage.removeItem('ecop_auth')}catch{}}
