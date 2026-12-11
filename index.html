@@ -226,6 +226,7 @@ const impRows=()=>{const have=new Set(S.mem.map(m=>nz(m.name)+'|'+nz(m.ban))),o=
 const isAd=()=>U.acc?.role==='admin',isSt=()=>!!U.acc;
 const map=(k,e,m)=>((S[k][e.id]||{})[m.id])||{};
 const isP=v=>!!v&&typeof v==='object'&&/^\d{2}:\d{2}$/.test(v.f)&&/^\d{2}:\d{2}$/.test(v.t),tm=v=>esc(v.f+'–'+v.t),pc=n=>n?`<small>+${n} theo giờ</small>`:'';
+const pt=s=>{const m=nz(s||'').replace(/\s+/g,'').match(/^(\d{1,2})(?:[:.,hg](\d{1,2})?)?$|^(\d{1,2})(\d{2})$/);if(!m)return null;const h=+(m[1]??m[3]),n=+(m[2]??m[4]??0);return h<24&&n<60?pad(h)+':'+pad(n):null};
 const cnt=(e,m)=>{const a=map('att',e,m);return days(e).filter(x=>a[x.d]===1).length};
 const stat=(n,e)=>{const k=+e.kpi||0,w=+e.warn||0;return n>k?'over':n===k?'ok':n>w?'above':'alarm'};
 const ST={over:['Vượt KPI','--b'],ok:['Đủ KPI','--y'],above:['Trên báo động','--o'],alarm:['Báo động','--r']};
@@ -429,7 +430,7 @@ function availDlg(eid,mid,d){
   o.id='dlg';
   o.innerHTML=`<div class="dc" role="dialog" aria-modal="true" aria-labelledby="dlt"><div class="dh"><div><h3 id="dlt">${esc(m.name)}</h3><p>${fd(d)}${sn?' · '+esc(sn):''}</p></div><button type="button" class="btn s" data-v="x" aria-label="Đóng">✕</button></div>`
     +op('1','--b','✓','Đi được',old===1)+op('p','--y','◐','Đi được trong khoảng thời gian',p0)
-    +`<div class="dt"${p0?'':' hidden'}><div class="f"><label>Từ giờ<input type="time" id="dtf" value="${p0?esc(old.f):''}"></label><label>Đến giờ<input type="time" id="dtt" value="${p0?esc(old.t):''}"></label><button type="button" class="btn" data-v="s">Lưu</button></div><p class="note" id="dte" role="alert"></p></div>`
+    +`<div class="dt"${p0?'':' hidden'}><div class="f"><label>Từ giờ<input type="text" id="dtf" placeholder="7:30" maxlength="8" autocomplete="off" value="${p0?esc(old.f):''}"></label><label>Đến giờ<input type="text" id="dtt" placeholder="11:00" maxlength="8" autocomplete="off" value="${p0?esc(old.t):''}"></label><button type="button" class="btn" data-v="s">Lưu</button></div><p class="note">Gõ giờ kiểu 24h, viết kiểu nào cũng được: 7:30, 7h30, 730 hoặc 19h.</p><p class="note" id="dte" role="alert"></p></div>`
     +op('0','--r','✕','Không đi được',old===0)+`<button type="button" class="btn s" data-v="n">Bỏ chọn (chưa điền)</button></div>`;
   const close=()=>{o.remove();document.body.style.overflow='';const n=A.querySelector(`[data-a="cell"][data-k="avail"][data-m="${mid}"][data-d="${d}"]`);if(n)n.focus({preventScroll:true})};
   const done=v=>{availSet(eid,mid,d,v);close()};
@@ -443,15 +444,15 @@ function availDlg(eid,mid,d){
     else if(v==='n')done(null);
     else if(v==='p'){const bp=q('[data-v="p"]');bp.classList.add('on');bp.setAttribute('aria-pressed','true');q('.dt').hidden=false;q('#dtf').focus()}
     else if(v==='s'){
-      const f=q('#dtf').value,t=q('#dtt').value,er=q('#dte');
-      if(!f||!t)er.textContent='Hãy nhập cả giờ bắt đầu và giờ kết thúc.';
-      else if(f>=t)er.textContent='Giờ kết thúc phải sau giờ bắt đầu.';
+      const f=pt(q('#dtf').value),t=pt(q('#dtt').value),er=q('#dte');
+      if(!f||!t)er.textContent='Chưa đọc được giờ. Hãy gõ kiểu 7:30, 7h30, 730 hoặc 19h cho cả hai ô.';
+      
       else done({f,t});
     }
   };
   o.onkeydown=ev=>{
     if(ev.key==='Escape')return close();
-    if(ev.key==='Enter'&&ev.target.type==='time'){ev.preventDefault();q('[data-v="s"]').click();return}
+    if(ev.key==='Enter'&&/^dt[ft]$/.test(ev.target.id)){ev.preventDefault();q('[data-v="s"]').click();return}
     if(ev.key!=='Tab')return;
     const fs=[...o.querySelectorAll('button,input')].filter(n=>!n.closest('[hidden]')),h0=fs[0],h1=fs[fs.length-1];
     if(ev.shiftKey&&document.activeElement===h0){ev.preventDefault();h1.focus()}
@@ -560,7 +561,7 @@ const faceLib=()=>FL||(FL=(async()=>{
 const attSet=(eid,mid,d,v)=>{const a=S.att[eid]=S.att[eid]||{},c=a[mid]=a[mid]||{};if(v)c[d]=1;else delete c[d];U.hold=Date.now()+2500;render(1);api(v?'PUT':'DELETE',`/att/${eid}/${mid}/${d}`,v?1:undefined).catch(fail)};
 const fBox=(g,c,b,col,t)=>{const s=Math.max(14,c.cv.width/30);const x=c.mir?c.cv.width-b.x-b.width:b.x;g.lineWidth=3;g.strokeStyle=g.fillStyle=col;g.strokeRect(x,b.y,b.width,b.height);if(t){g.font='600 '+s+'px sans-serif';g.shadowColor='#000';g.shadowBlur=4;g.fillText(t,x,Math.max(s,b.y-6));g.shadowBlur=0}};
 function fMatch(c,desc){let b=[9,null],s=9;for(const [id,ds] of c.lab){let m=9;for(const x of ds){const d=faceapi.euclideanDistance(x,desc);if(d<m)m=d}if(m<b[0]){s=b[0];b=[m,id]}else if(m<s)s=m}return b[0]<=.5&&s-b[0]>=.04?b[1]:null}
-function camClose(){const c=CAM;if(!c)return;c.dead=1;clearTimeout(c.t);c.stream&&c.stream.getTracks().forEach(t=>t.stop());c.o.remove();CAM=null;document.body.style.overflow=''}
+function camClose(){try{speechSynthesis.cancel()}catch{}const c=CAM;if(!c)return;c.dead=1;clearTimeout(c.t);c.stream&&c.stream.getTracks().forEach(t=>t.stop());c.o.remove();CAM=null;document.body.style.overflow=''}
 async function camStart(c){
   c.stream&&c.stream.getTracks().forEach(t=>t.stop());
   const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:c.fm,width:{ideal:640},height:{ideal:480}},audio:false});
@@ -568,6 +569,11 @@ async function camStart(c){
   c.stream=s;const fm=(s.getVideoTracks()[0]?.getSettings?.()||{}).facingMode;c.mir=fm?fm!=='environment':c.fm==='user';c.cv.parentElement.classList.toggle('mir',c.mir);
   c.v.srcObject=s;await c.v.play();c.cv.width=c.v.videoWidth;c.cv.height=c.v.videoHeight;
 }
+let AC=null;
+const sndInit=()=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();if(window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch{}};
+const beep=()=>{try{if(!AC)return;const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type='sine';o.frequency.value=1000;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+.01);g.gain.setValueAtTime(.35,t+.12);g.gain.linearRampToValueAtTime(0,t+.18);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.2)}catch{}};
+const say=t=>{try{const y=window.speechSynthesis;if(!y)return;const u=new SpeechSynthesisUtterance(t);u.lang='vi-VN';const v=y.getVoices().find(x=>/^vi/i.test(x.lang));if(v)u.voice=v;y.speak(u)}catch{}};
+const ding=(n,pre)=>{if(!pre)beep();setTimeout(()=>say(n+(pre?' đã điểm danh trước đó':' đã điểm danh')),pre?0:200)};
 function camList(c){const l=c.o.querySelector('#cl');if(l)l.innerHTML=c.log.map((x,i)=>`<li><span>${esc(x.n)} <small>${x.s==='ok'?'✓ Đã điểm danh':x.s==='pre'?'Đã điểm danh trước đó':'Đã hoàn tác'}</small></span>${x.s==='ok'?`<button class="btn s" data-i="${i}">Hoàn tác</button>`:''}</li>`).join('')}
 function enrFrame(c,r,g){
   c.last=r.length===1&&r[0].detection.score>.6?r[0].descriptor:null;
@@ -581,8 +587,8 @@ function attFrame(c,r,g){
   for(const id in c.h)if(!seen.has(id)&&--c.h[id]<=0)delete c.h[id];
   if(c.day)for(const id of seen)if(c.h[id]>=3&&!c.done.has(id)){
     c.done.add(id);const m=S.mem.find(x=>x.id===id);
-    if(map('att',{id:c.eid},m)[c.day]===1)c.log.unshift({id,n:m.name,s:'pre'});
-    else{attSet(c.eid,id,c.day,1);c.log.unshift({id,n:m.name,s:'ok'})}
+    if(map('att',{id:c.eid},m)[c.day]===1){c.log.unshift({id,n:m.name,s:'pre'});ding(m.name,1)}
+    else{attSet(c.eid,id,c.day,1);c.log.unshift({id,n:m.name,s:'ok'});ding(m.name,0)}
     camList(c);
   }
   c.st.textContent=c.day?`Đang nhận diện (${r.length} khuôn mặt trong khung). Đã điểm danh phiên này: ${c.log.filter(x=>x.s==='ok').length}.`:'Hãy chọn buổi điểm danh ở trên.';
@@ -603,7 +609,7 @@ async function camOpen(mode,arg){
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))return toast('Camera chỉ dùng được khi mở trang bằng https trên trình duyệt có hỗ trợ.');
   camClose();
   const t=new Date(),k=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0'),ds=att?days(e):[],pre=ds.find(x=>x.d.slice(0,10)===k),o=document.createElement('div');
-  o.id='cam';
+  o.id='cam';if(att)sndInit();
   o.innerHTML=`<div class="cw"><div class="ch"><h2 style="font-size:20px">${att?'Điểm danh khuôn mặt – '+esc(e.name):'Đăng ký khuôn mặt – '+esc(m.name)}</h2><span class="f"><button class="btn s" id="cf">Đổi camera</button><button class="btn" id="cx">Đóng</button></span></div>`+
   (att?`<label>Buổi điểm danh<select id="cd"><option value="">— Chọn buổi —</option>${ds.map(x=>`<option value="${esc(x.d)}"${pre&&pre.d===x.d?' selected':''}>${fd(x.d)}${dn(e,x)?' – '+esc(dn(e,x)):''}</option>`).join('')}</select></label>`:`<p class="note">Chụp 3 đến 5 tấm: nhìn thẳng, hơi nghiêng trái, hơi nghiêng phải, hơi ngẩng, hơi cúi. Chỉ để một người trong khung, đủ sáng, không đeo khẩu trang.</p>`)+
   `<div class="cv"><video id="cvd" playsinline muted></video><canvas id="cvc"></canvas></div><p class="note" id="cst">Đang mở camera…</p>`+
