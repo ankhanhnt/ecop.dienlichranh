@@ -215,7 +215,21 @@ const fd=d=>{const x=new Date(d.slice(0,10)+'T00:00');return WD[x.getDay()]+' '+
 const nm=(a,b)=>a.name.localeCompare(b.name,'vi');let N=0;const uid=()=>Date.now().toString(36)+(N++).toString(36)+Math.random().toString(36).slice(2,4);
 const cur=()=>S.ev.find(e=>e.id===U.ev)||S.ev[S.ev.length-1];
 const dn=(e,x)=>{if(x.n)return x.n;const k=x.d.slice(0,10),g=days(e).filter(y=>y.d.slice(0,10)===k);return g.length>1?'Ca '+(g.findIndex(y=>y.d===x.d)+1):''};
-const link=id=>location.href.split('#')[0]+'#ev='+id;
+const slug=n=>nz(n).replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'')||'su_kien';
+const evSlug=e=>{const b=slug(e.name),i=S.ev.filter(x=>slug(x.name)===b).findIndex(x=>x.id===e.id);return 'sk-'+b+(i>0?'_'+(i+1):'')};
+const hs=id=>{const e=S.ev.find(x=>x.id===id);return e?evSlug(e):'ev='+id};
+const link=id=>location.href.split('#')[0]+'#'+hs(id);
+const hashKind=()=>/^#(sk-|ev=)/i.test(location.hash);
+function hashEv(){
+  let h=location.hash.replace(/^#/,'');try{h=decodeURIComponent(h)}catch{}h=h.trim();let m;
+  if(m=h.match(/^ev=([\w-]+)$/))return S.ev.find(x=>x.id===m[1])||{id:m[1]};
+  if(m=h.match(/^sk-(.+)$/i)){const w='sk-'+slug(m[1]);return S.ev.find(x=>evSlug(x)===w)||null}
+  return null;
+}
+function applyHash(first){
+  if(!hashKind())return;const e=hashEv();
+  if(e){U.ev=e.id;U.open=true}else{U.open=false;if(first)toast('Không tìm thấy sự kiện của link này. Hãy chọn sự kiện ở danh sách bên dưới.')}
+}
 const copyTxt=async t=>{try{await navigator.clipboard.writeText(t);toast('Đã sao chép link: '+t)}catch{prompt('Sao chép link này:',t)}};
 const nextKey=(d,u)=>{if(!u.has(d))return d;for(let i=1;;i++){const k=d+'_'+String(i).padStart(2,'0');if(!u.has(k))return k}};
 const shk=n=>{n=nz(n||'');const m=n.match(/(\d{1,2})\s*(?:h|:|g)\s*(\d{0,2})/);if(m)return(+m[1])*60+(+m[2]||0);return /sang/.test(n)?420:/trua/.test(n)?660:/chieu/.test(n)?840:/toi/.test(n)?1080:1e4};
@@ -226,8 +240,7 @@ const fb=s=>BANS.find(b=>nz(b).replace(/\W/g,'')===nz(s||'').replace(/\W/g,''));
 const sub=(m,b)=>esc([m.cls,b&&m.ban].filter(Boolean).join(', '));
 const impRows=()=>{const have=new Set(S.mem.map(m=>nz(m.name)+'|'+nz(m.ban))),o=[];(U.imp||[]).forEach(r=>{const x={...r,ban:r.ban||U.ib},k=nz(x.name)+'|'+nz(x.ban);if(!have.has(k)){have.add(k);o.push(x)}});return o};
 const isAd=()=>U.acc?.role==='admin',isSt=()=>!!U.acc;
-const todayVN=()=>{try{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day}catch{return iso(new Date())}};
-const canAtt=d=>isAd()||(isSt()&&!!d&&String(d).slice(0,10)===todayVN());
+const canAtt=d=>isAd()||(isSt()&&String(d).slice(0,10)===iso(new Date())),ATM='Tài khoản Nhân sự chỉ được điểm danh các buổi của đúng ngày hôm nay.';
 const map=(k,e,m)=>((S[k][e.id]||{})[m.id])||{};
 const isP=v=>!!v&&typeof v==='object'&&/^\d{2}:\d{2}$/.test(v.f)&&/^\d{2}:\d{2}$/.test(v.t),tm=v=>esc(v.f+'–'+v.t),pc=n=>n?`<small>+${n} theo giờ</small>`:'';
 const pt=s=>{const m=nz(s||'').replace(/\s+/g,'').match(/^(\d{1,2})(?:[:.,hg](\d{1,2})?)?$|^(\d{1,2})(\d{2})$/);if(!m)return null;const h=+(m[1]??m[3]),n=+(m[2]??m[4]??0);return h<24&&n<60?pad(h)+':'+pad(n):null};
@@ -269,6 +282,7 @@ async function poll(){
   S.ev=Object.entries(ev||{}).map(([id,v])=>({id,...v,days:Object.entries(v.days||{}).map(([d,x])=>({d,n:(x&&x.n)||''}))})).sort((a,b)=>(a.ts||0)-(b.ts||0));
   S.fz=fz||null;S.mem=Object.entries(me||{}).map(([id,v])=>({id,...v}));S.avail=av||{};S.att=at||{};
   S.acc=Object.entries(ac||{}).filter(([,v])=>v).map(([k,v])=>({k,u:v.un||k,...v}));
+  if(U.st!=='ok')applyHash(1);
   U.st='ok';render();
 }
 function head(){
@@ -310,7 +324,7 @@ function tbl(e,k){
   return `${tabs}<div class="sc" style="margin-top:0"><table><thead>${hdr(e,ds,k)}</thead><tbody>${rows}</tbody><tfoot><tr><th>${k==='att'?'Có mặt':'Đi được'}</th>${ft}<td></td></tr></tfoot></table></div>`;
 }
 function grid(e,k){
-  const note=k==='att'?(isSt()?(isAd()?'Bấm vào ô để điểm danh. Quản trị viên được điểm danh mọi buổi (trước, sau hoặc hôm nay). Thành viên báo bận mà vẫn đến thì vẫn điểm danh được.':'Bấm vào ô để điểm danh. Tài khoản Nhân sự chỉ được điểm danh các buổi của hôm nay ('+fd(todayVN())+'), các buổi khác sẽ bị khóa. Thành viên báo bận mà vẫn đến thì vẫn điểm danh được.'):'Chỉ tài khoản Nhân sự và quản trị viên được điểm danh. Hãy đăng nhập ở góc trên.'):'Gõ tên của bạn, rồi bấm vào ô để chọn: ✓ đi được, ◐ đi được trong khoảng thời gian (sẽ hiện ô nhập giờ), ✕ không đi được, – chưa điền.';
+  const note=k==='att'?(isAd()?'Bấm vào ô để điểm danh. Quản trị viên điểm danh được mọi buổi. Thành viên báo bận mà vẫn đến thì vẫn điểm danh được.':isSt()?`Bấm vào ô để điểm danh. Tài khoản Nhân sự chỉ điểm danh được các buổi của đúng ngày hôm nay (${fd(iso(new Date()))})${days(e).some(x=>x.d.slice(0,10)===iso(new Date()))?'':', mà hôm nay đợt này không có buổi nào'}; các ô còn lại bị khóa. Thành viên báo bận mà vẫn đến thì vẫn điểm danh được.`:'Chỉ tài khoản Nhân sự và quản trị viên được điểm danh. Hãy đăng nhập ở góc trên.'):'Gõ tên của bạn, rồi bấm vào ô để chọn: ✓ đi được, ◐ đi được trong khoảng thời gian (sẽ hiện ô nhập giờ), ✕ không đi được, – chưa điền.';
   return `<input id="q" class="srch" type="search" enterkeyhint="search" autocomplete="off" placeholder="Gõ tên để tìm nhanh…" value="${esc(U.q)}"><p class="note">${note}<span class="hint"> Vuốt ngang bảng để xem thêm ngày.</span></p><div id="tb">${tbl(e,k)}</div>`;
 }
 function stats(e){
@@ -413,8 +427,8 @@ function render(f){
   if(U.rs){U.rs=0;for(const el of [A.querySelector('.nav .on'),A.querySelector('.tabs .on')]){const pr=el&&el.parentElement;if(pr)pr.scrollLeft+=el.getBoundingClientRect().left-pr.getBoundingClientRect().left-(pr.clientWidth-el.offsetWidth)/2}}
 }
 function cell(k,eid,mid,d){
-  if(!S.ev.some(y=>y.id===eid))return;
-  if(k==='att'&&!canAtt(d)){if(isSt())toast('Tài khoản Nhân sự chỉ được điểm danh buổi của hôm nay ('+fd(todayVN())+').');return}
+  if(!S.ev.some(y=>y.id===eid)||(k==='att'&&!isSt()))return;
+  if(k==='att'&&!canAtt(d)){toast(ATM);return render(1)}
   if(k==='avail')return availDlg(eid,mid,d);const a=S[k][eid]=S[k][eid]||{},c=a[mid]=a[mid]||{};let v=c[d];
   v=v===1?null:1;
   if(v===null)delete c[d];else c[d]=v;
@@ -563,7 +577,7 @@ const faceLib=()=>FL||(FL=(async()=>{
   for(const u of [FV+'model/','https://cdn.jsdelivr.net/gh/vladmandic/face-api/model/'])try{await Promise.all([n.tinyFaceDetector.loadFromUri(u),n.faceLandmark68Net.loadFromUri(u),n.faceRecognitionNet.loadFromUri(u)]);return}catch{}
   throw new Error('Không tải được mô hình nhận diện');
 })().catch(e=>{FL=null;throw e}));
-const attSet=(eid,mid,d,v)=>{const a=S.att[eid]=S.att[eid]||{},c=a[mid]=a[mid]||{};if(v)c[d]=1;else delete c[d];U.hold=Date.now()+2500;render(1);api(v?'PUT':'DELETE',`/att/${eid}/${mid}/${d}`,v?1:undefined).catch(fail)};
+const attSet=(eid,mid,d,v)=>{if(!canAtt(d)){toast(ATM);return}const a=S.att[eid]=S.att[eid]||{},c=a[mid]=a[mid]||{};if(v)c[d]=1;else delete c[d];U.hold=Date.now()+2500;render(1);api(v?'PUT':'DELETE',`/att/${eid}/${mid}/${d}`,v?1:undefined).catch(fail)};
 const fBox=(g,c,b,col,t)=>{const s=Math.max(14,c.cv.width/30);const x=c.mir?c.cv.width-b.x-b.width:b.x;g.lineWidth=3;g.strokeStyle=g.fillStyle=col;g.strokeRect(x,b.y,b.width,b.height);if(t){g.font='600 '+s+'px sans-serif';g.shadowColor='#000';g.shadowBlur=4;g.fillText(t,x,Math.max(s,b.y-6));g.shadowBlur=0}};
 function fMatch(c,desc){let b=[9,null],s=9;for(const [id,ds] of c.lab){let m=9;for(const x of ds){const d=faceapi.euclideanDistance(x,desc);if(d<m)m=d}if(m<b[0]){s=b[0];b=[m,id]}else if(m<s)s=m}return b[0]<=.5&&s-b[0]>=.04?b[1]:null}
 function camClose(){try{speechSynthesis.cancel()}catch{}const c=CAM;if(!c)return;c.dead=1;clearTimeout(c.t);c.stream&&c.stream.getTracks().forEach(t=>t.stop());c.o.remove();CAM=null;document.body.style.overflow=''}
@@ -590,14 +604,13 @@ function attFrame(c,r,g){
   r.forEach(f=>{let id=fMatch(c,f.descriptor);const m=id&&S.mem.find(x=>x.id===id);if(!m)id=null;if(id)seen.add(id);fBox(g,c,f.detection.box,m?(c.done.has(id)?'#4FAE6B':'#4FAECB'):'#DDB45F',m?m.name:'?')});
   for(const id of seen)c.h[id]=(c.h[id]||0)+1;
   for(const id in c.h)if(!seen.has(id)&&--c.h[id]<=0)delete c.h[id];
-  const ok=!!c.day&&canAtt(c.day);
-  if(ok)for(const id of seen)if(c.h[id]>=3&&!c.done.has(id)){
+  if(c.day&&canAtt(c.day))for(const id of seen)if(c.h[id]>=3&&!c.done.has(id)){
     c.done.add(id);const m=S.mem.find(x=>x.id===id);
     if(map('att',{id:c.eid},m)[c.day]===1){c.log.unshift({id,n:m.name,s:'pre'});ding(m.name,1)}
     else{attSet(c.eid,id,c.day,1);c.log.unshift({id,n:m.name,s:'ok'});ding(m.name,0)}
     camList(c);
   }
-  c.st.textContent=ok?`Đang nhận diện (${r.length} khuôn mặt trong khung). Đã điểm danh phiên này: ${c.log.filter(x=>x.s==='ok').length}.`:c.day?'Tài khoản Nhân sự chỉ được điểm danh buổi của hôm nay.':c.nd?'Hôm nay không có buổi nào để điểm danh.':'Hãy chọn buổi điểm danh ở trên.';
+  c.st.textContent=c.day&&!canAtt(c.day)?'Buổi này không còn là của hôm nay nên Nhân sự không điểm danh được nữa. Hãy chọn buổi của hôm nay.':c.day?`Đang nhận diện (${r.length} khuôn mặt trong khung). Đã điểm danh phiên này: ${c.log.filter(x=>x.s==='ok').length}.`:'Hãy chọn buổi điểm danh ở trên.';
 }
 async function camLoop(c){
   if(c.dead)return;
@@ -614,14 +627,14 @@ async function camOpen(mode,arg){
   if(!(att?e:m))return toast(att?'Hãy chọn một sự kiện trước.':'Không tìm thấy thành viên.');
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))return toast('Camera chỉ dùng được khi mở trang bằng https trên trình duyệt có hỗ trợ.');
   camClose();
-  const k=todayVN(),ds=att?days(e).filter(x=>canAtt(x.d)):[],pre=ds.find(x=>x.d.slice(0,10)===k),o=document.createElement('div');
+  const t=new Date(),k=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0'),ds=att?days(e):[],pre=ds.find(x=>x.d.slice(0,10)===k),o=document.createElement('div');
   o.id='cam';if(att)sndInit();
   o.innerHTML=`<div class="cw"><div class="ch"><h2 style="font-size:20px">${att?'Điểm danh khuôn mặt – '+esc(e.name):'Đăng ký khuôn mặt – '+esc(m.name)}</h2><span class="f"><button class="btn s" id="cf">Đổi camera</button><button class="btn" id="cx">Đóng</button></span></div>`+
-  (att?`<label>Buổi điểm danh<select id="cd"><option value="">— Chọn buổi —</option>${ds.map(x=>`<option value="${esc(x.d)}"${pre&&pre.d===x.d?' selected':''}>${fd(x.d)}${dn(e,x)?' – '+esc(dn(e,x)):''}</option>`).join('')}</select></label>`:`<p class="note">Chụp 3 đến 5 tấm: nhìn thẳng, hơi nghiêng trái, hơi nghiêng phải, hơi ngẩng, hơi cúi. Chỉ để một người trong khung, đủ sáng, không đeo khẩu trang.</p>`)+
+  (att?`<label>Buổi điểm danh<select id="cd"><option value="">— Chọn buổi —</option>${ds.map(x=>`<option value="${esc(x.d)}"${pre&&pre.d===x.d?' selected':''}${canAtt(x.d)?'':' disabled'}>${fd(x.d)}${dn(e,x)?' – '+esc(dn(e,x)):''}${canAtt(x.d)?'':' (không phải hôm nay)'}</option>`).join('')}</select></label>${isAd()?'':`<p class="note">Tài khoản Nhân sự chỉ điểm danh được các buổi của đúng ngày hôm nay${pre?'':'. Hôm nay đợt này không có buổi nào'}.</p>`}`:`<p class="note">Chụp 3 đến 5 tấm: nhìn thẳng, hơi nghiêng trái, hơi nghiêng phải, hơi ngẩng, hơi cúi. Chỉ để một người trong khung, đủ sáng, không đeo khẩu trang.</p>`)+
   `<div class="cv"><video id="cvd" playsinline muted></video><canvas id="cvc"></canvas></div><p class="note" id="cst">Đang mở camera…</p>`+
   (att?`<ul id="cl"></ul>`:`<label style="display:flex;gap:8px;align-items:flex-start;color:var(--ink);font-size:13px"><input type="checkbox" id="cc" style="margin-top:3px">Thành viên đã đồng ý cho lưu dữ liệu khuôn mặt (nếu dưới 16 tuổi cần phụ huynh đồng ý).</label><div class="f"><button class="btn" id="cp">Chụp (0/5)</button><button class="btn" id="cs" disabled>Lưu</button><button class="btn s" id="cz">Chụp lại</button></div>`)+`</div>`;
   document.body.appendChild(o);document.body.style.overflow='hidden';
-  const q=s=>o.querySelector(s),c=CAM={o,mode,v:q('#cvd'),cv:q('#cvc'),st:q('#cst'),fm:'user',h:{},done:new Set(),log:[],S:[],last:null,eid:att?e.id:null,day:pre?pre.d:null,nd:att&&!isAd()&&!ds.length};
+  const q=s=>o.querySelector(s),c=CAM={o,mode,v:q('#cvd'),cv:q('#cvc'),st:q('#cst'),fm:'user',h:{},done:new Set(),log:[],S:[],last:null,eid:att?e.id:null,day:pre?pre.d:null};
   q('#cx').onclick=camClose;
   q('#cf').onclick=()=>{c.fm=c.fm==='user'?'environment':'user';camStart(c).catch(()=>{c.st.textContent='Không đổi được camera.'})};
   if(att){
@@ -653,7 +666,7 @@ document.addEventListener('click',x=>{
   const a=b.dataset.a,d=b.dataset,e=cur(),v=id=>$('#'+id).value.trim();
   if(a!=='del')U.arm=null;
   if(['tab','open','back','ban','pick','unpick','hm'].includes(a))U.rs=1;
-  if(a==='tab'){U.tab=d.i;U.od.evm=U.od.stat=false;if(d.i==='home'){U.open=false;history.replaceState(null,'',location.href.split('#')[0])}}else if(a==='open'){U.ev=d.i;U.open=true;U.q='';history.replaceState(null,'','#ev='+d.i)}else if(a==='back'){U.open=false;U.q='';history.replaceState(null,'',location.href.split('#')[0])}else if(a==='copy'){copyTxt(link(d.i));return}else if(a==='hm')U.hm=d.i;else if(a==='wdp')U.bk.wd=d.i?d.i.split(',').map(Number):[];else if(a==='pick'){U.ev=d.i;U.od[d.t]=true;U.q=''}else if(a==='unpick'){U.od[d.t]=false;U.q=''}else if(a==='ban')U.ban=d.i;
+  if(a==='tab'){U.tab=d.i;U.od.evm=U.od.stat=false;if(d.i==='home'){U.open=false;history.replaceState(null,'',location.href.split('#')[0])}}else if(a==='open'){U.ev=d.i;U.open=true;U.q='';history.replaceState(null,'','#'+hs(d.i))}else if(a==='back'){U.open=false;U.q='';history.replaceState(null,'',location.href.split('#')[0])}else if(a==='copy'){copyTxt(link(d.i));return}else if(a==='hm')U.hm=d.i;else if(a==='wdp')U.bk.wd=d.i?d.i.split(',').map(Number):[];else if(a==='pick'){U.ev=d.i;U.od[d.t]=true;U.q=''}else if(a==='unpick'){U.od[d.t]=false;U.q=''}else if(a==='ban')U.ban=d.i;
   else if(a==='cell')return cell(d.k,d.e,d.m,d.d);
   else if(a==='lg'){U.lg=!U.lg;render(1);return $('#lu')?.focus()}
   else if(a==='out'){U.acc=null;FK=null;try{localStorage.removeItem('ecop_auth')}catch{}}
@@ -701,8 +714,8 @@ document.addEventListener('change',async x=>{
   }catch(e){toast('Không đọc được tệp. Hãy dùng CSV hoặc Excel (.xlsx).')}
   render(1);
 });
-{const m=location.hash.match(/^#ev=([\w-]+)/);if(m){U.ev=m[1];U.open=true}}
-addEventListener('hashchange',()=>{const m=location.hash.match(/^#ev=([\w-]+)/);U.open=!!m;if(m)U.ev=m[1];U.tab='home';U.rs=1;render(1)});
+applyHash();
+addEventListener('hashchange',()=>{if(hashKind())applyHash();else U.open=false;U.tab='home';U.rs=1;render(1)});
 addEventListener('resize',()=>fitSc());addEventListener('orientationchange',()=>setTimeout(fitSc,250));
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitSc);
 (async()=>{
@@ -712,6 +725,6 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitSc);
     try{const s=JSON.parse(localStorage.getItem('ecop_auth')||'null');if(s){const a=await api('GET','/accounts/'+enc(await ak(s.u)));if(a&&a.hash===s.h)U.acc={u:s.u,name:a.name,role:a.role}}}catch{}
     await poll();
   }catch(x){U.st='err';U.err=x.message;render(1)}
-  setInterval(()=>{if(!document.hidden&&Date.now()>U.hold&&U.st==='ok')poll().catch(()=>{})},6000);
+  setInterval(()=>{const tk=iso(new Date());if(U.tk===undefined)U.tk=tk;else if(U.tk!==tk){U.tk=tk;if(U.st==='ok'&&!CAM)render()}if(!document.hidden&&Date.now()>U.hold&&U.st==='ok')poll().catch(()=>{})},6000);
 })();
 </script></body></html>
