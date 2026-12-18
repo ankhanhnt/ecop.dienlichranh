@@ -335,9 +335,69 @@ function stats(e){
   const li=(x,i)=>`<li>${i!=null?`<i>${i+1}</i>`:''}<span>${esc(x.m.name)}<small>${sub(x.m,1)}</small></span><b>${x.n} buổi</b></li>`;
   const cards=Object.keys(ST).map(s=>`<section class="g" style="--c:var(${ST[s][1]})"><h3>${ST[s][0]}<b>${g[s].length}</b></h3><p>${rule[s]}</p><ul>${g[s].sort((a,b)=>b.n-a.n||nm(a.m,b.m)).map(x=>li(x)).join('')||'<li><small>Chưa có ai</small></li>'}</ul></section>`).join('');
   const top=g.over.slice().sort((a,b)=>b.n-a.n||nm(a.m,b.m));
-  return `<div class="gr">${cards}</div><section class="g hon"><h2>Bảng vinh danh</h2><p>Các thành viên vượt số buổi quy định (${k} buổi) của đợt này.</p><ol>${top.map((x,i)=>li(x,i)).join('')||'<li><small>Chưa có ai vượt KPI.</small></li>'}</ol></section>`;
+  return `<div class="f" style="margin-bottom:10px"><button class="btn s" data-a="xl">⬇ Xuất Excel điểm danh</button></div><div class="gr">${cards}</div><section class="g hon"><h2>Bảng vinh danh</h2><p>Các thành viên vượt số buổi quy định (${k} buổi) của đợt này.</p><ol>${top.map((x,i)=>li(x,i)).join('')||'<li><small>Chưa có ai vượt KPI.</small></li>'}</ol></section>`;
 }
 const pad=n=>String(n).padStart(2,'0'),iso=x=>x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate());
+
+/* ===== Xuất Excel điểm danh: tự dựng tệp .xlsx (không cần thư viện ngoài, dùng được cả khi mất mạng) ===== */
+const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=crcT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+function zipStore(files){
+  const te=new TextEncoder(),parts=[],cd=[],d=new Date();let off=0;
+  const tm_=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),dt_=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();
+  for(const [n,t] of files){
+    const nb=te.encode(n),b=te.encode(t),c=crc32(b),lh=new DataView(new ArrayBuffer(30)),ch=new DataView(new ArrayBuffer(46));
+    lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(10,tm_,true);lh.setUint16(12,dt_,true);lh.setUint32(14,c,true);lh.setUint32(18,b.length,true);lh.setUint32(22,b.length,true);lh.setUint16(26,nb.length,true);
+    ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);ch.setUint16(12,tm_,true);ch.setUint16(14,dt_,true);ch.setUint32(16,c,true);ch.setUint32(20,b.length,true);ch.setUint32(24,b.length,true);ch.setUint16(28,nb.length,true);ch.setUint32(42,off,true);
+    parts.push(new Uint8Array(lh.buffer),nb,b);cd.push(new Uint8Array(ch.buffer),nb);off+=30+nb.length+b.length;
+  }
+  const cs=cd.reduce((a,x)=>a+x.length,0),en=new DataView(new ArrayBuffer(22));
+  en.setUint32(0,0x06054b50,true);en.setUint16(8,files.length,true);en.setUint16(10,files.length,true);en.setUint32(12,cs,true);en.setUint32(16,off,true);
+  return new Blob([...parts,...cd,new Uint8Array(en.buffer)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+const xe=t=>String(t??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const xc=n=>{let t='';for(n++;n>0;n=Math.floor((n-1)/26))t=String.fromCharCode(65+(n-1)%26)+t;return t};
+const xsn=(n,u)=>{let b=String(n||'Sheet').replace(/[\[\]:*?\/\\']/g,'-').trim().slice(0,31)||'Sheet',t=b,i=2;while(u.has(t.toLowerCase()))t=b.slice(0,31-String(i).length-1)+'_'+i++;u.add(t.toLowerCase());return t};
+function xlSheet(e,ds,ms,first){
+  const grp=[];ds.forEach(x=>{const k=x.d.slice(0,10),g=grp[grp.length-1];if(g&&g.k===k)g.c.push(x);else grp.push({k,c:[x]})});
+  const mon=k=>{const t=new Date(k+'T00:00');t.setDate(t.getDate()-((t.getDay()+6)%7));return t.getTime()},w0=mon(grp[0].k),wk=[];
+  grp.forEach(g=>{const n=Math.round((mon(g.k)-w0)/6048e5)+1,l=wk[wk.length-1];if(l&&l.n===n)l.c+=g.c.length;else wk.push({n,c:g.c.length})});
+  const rows=[[],[],[]],mg=['A1:A3','B1:B3','C1:C3'],str=(r,c,t,st)=>`<c r="${xc(c)}${r}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xe(t)}</t></is></c>`,blank=(r,c,st)=>`<c r="${xc(c)}${r}" s="${st}"/>`;
+  [['STT'],['HỌ VÀ TÊN'],['LỚP']].forEach(([t],c)=>{rows[0].push(str(1,c,t,1));rows[1].push(blank(2,c,1));rows[2].push(blank(3,c,1))});
+  let c0=3;wk.forEach(w=>{rows[0].push(str(1,c0,'TUẦN '+pad(w.n),1));for(let i=1;i<w.c;i++)rows[0].push(blank(1,c0+i,1));if(w.c>1)mg.push(xc(c0)+'1:'+xc(c0+w.c-1)+'1');c0+=w.c});
+  c0=3;grp.forEach(g=>{const t=new Date(g.k+'T00:00');rows[1].push(str(2,c0,WDL[t.getDay()]+'\n'+pad(t.getDate())+'/'+pad(t.getMonth()+1)+'/'+t.getFullYear(),2));for(let i=1;i<g.c.length;i++)rows[1].push(blank(2,c0+i,2));if(g.c.length>1)mg.push(xc(c0)+'2:'+xc(c0+g.c.length-1)+'2');c0+=g.c.length});
+  ds.forEach((x,i)=>rows[2].push(str(3,3+i,dn(e,x)||'Cả ngày',3)));
+  const body=ms.map((m,i)=>{const r=i+4,at=map('att',e,m);return `<row r="${r}"><c r="A${r}" s="5"><v>${i+1}</v></c>${str(r,1,m.name,4)}${str(r,2,m.cls||'',5)}${ds.map((x,j)=>`<c r="${xc(3+j)}${r}" s="${at[x.d]===1?6:7}" t="b"><v>${at[x.d]===1?1:0}</v></c>`).join('')}</row>`}).join('');
+  const lastC=xc(2+ds.length),nameW=Math.min(42,Math.max(24,...ms.map(m=>String(m.name).length+4))),clsW=Math.min(20,Math.max(10,...ms.map(m=>String(m.cls||'').length+4)));
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${lastC}${3+ms.length}"/><sheetViews><sheetView workbookViewId="0"${first?' tabSelected="1"':''}><pane xSplit="3" ySplit="3" topLeftCell="D4" activePane="bottomRight" state="frozen"/><selection pane="topRight"/><selection pane="bottomLeft"/><selection pane="bottomRight" activeCell="D4" sqref="D4"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols><col min="1" max="1" width="6" customWidth="1"/><col min="2" max="2" width="${nameW}" customWidth="1"/><col min="3" max="3" width="${clsW}" customWidth="1"/><col min="4" max="${3+ds.length}" width="13" customWidth="1"/></cols><sheetData><row r="1" ht="24" customHeight="1">${rows[0].join('')}</row><row r="2" ht="34" customHeight="1">${rows[1].join('')}</row><row r="3" ht="34" customHeight="1">${rows[2].join('')}</row>${body}</sheetData><mergeCells count="${mg.length}">${mg.map(r=>`<mergeCell ref="${r}"/>`).join('')}</mergeCells><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+}
+function xlBook(e){
+  const ds=days(e),u=new Set(),names=[...new Set(bans().map(b=>b||'Chưa phân ban'))],sh=names.map(b=>({n:xsn(b,u),b,ms:S.mem.filter(m=>(m.ban||'Chưa phân ban')===b).sort(nm)}));
+  const bd='<border><left style="thin"><color rgb="FFBFBFBF"/></left><right style="thin"><color rgb="FFBFBFBF"/></right><top style="thin"><color rgb="FFBFBFBF"/></top><bottom style="thin"><color rgb="FFBFBFBF"/></bottom><diagonal/></border>',
+    fl=c=>`<fill><patternFill patternType="solid"><fgColor rgb="${c}"/><bgColor indexed="64"/></patternFill></fill>`,
+    xf=(f,fi,bo,h,wr)=>`<xf numFmtId="0" fontId="${f}" fillId="${fi}" borderId="${bo}" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${h}" vertical="center"${wr?' wrapText="1"':''}/></xf>`,
+    ft=(b,c)=>`<font>${b?'<b/>':''}<sz val="11"/><color rgb="${c}"/><name val="Calibri"/><family val="2"/></font>`;
+  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="5">${ft(0,'FF000000')}${ft(1,'FF2B2622')}${ft(1,'FF1E7B3A')}${ft(0,'FF9A9A9A')}${ft(0,'FF2B2622')}</fonts><fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fl('FFE8913A')}${fl('FFF5B47A')}${fl('FFFAD3AD')}${fl('FFDDF3E4')}</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${bd}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${xf(1,2,1,'center',1)}${xf(1,3,1,'center',1)}${xf(1,4,1,'center',1)}${xf(4,0,1,'left',0)}${xf(4,0,1,'center',0)}${xf(2,5,1,'center',0)}${xf(3,0,1,'center',0)}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const R='http://schemas.openxmlformats.org/officeDocument/2006/relationships',H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const files=[
+    ['[Content_Types].xml',`${H}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sh.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+    ['_rels/.rels',`${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml',`${H}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${R}"><bookViews><workbookView/></bookViews><sheets>${sh.map((x,i)=>`<sheet name="${xe(x.n)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels',`${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sh.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sh.length+1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml',styles],
+    ...sh.map((x,i)=>[`xl/worksheets/sheet${i+1}.xml`,xlSheet(e,ds,x.ms,i===0)])
+  ];
+  return zipStore(files);
+}
+function xlExport(e){
+  if(!isSt())return toast('Hãy đăng nhập tài khoản Nhân sự hoặc quản trị viên để xuất Excel.');
+  if(!e)return toast('Hãy chọn một sự kiện trước.');
+  if(!days(e).length)return toast('Đợt này chưa có ngày/ca nào để xuất.');
+  if(!S.mem.length)return toast('Chưa có thành viên nào để xuất.');
+  const nmf='Diem-danh_'+slug(e.name)+'_'+iso(new Date())+'.xlsx',u=URL.createObjectURL(xlBook(e)),a=document.createElement('a');
+  a.href=u;a.download=nmf;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);
+  toast('Đã xuất file Excel: '+nmf);
+}
 function bulkDays(){
   const k=U.bk,o=new Set(),bad=[];
   if(k.f&&k.t&&k.wd.length){const y=new Date(k.t+'T00:00');let x=new Date(k.f+'T00:00');for(let i=0;x<=y&&i<3700;i++,x.setDate(x.getDate()+1))if(k.wd.includes(x.getDay()))o.add(iso(x))}
@@ -402,7 +462,7 @@ function render(f){
       const ev=S.ev.find(x=>x.id===U.ev);
       if(!(U.open&&ev))return `<h2 style="font-size:20px;margin-bottom:12px">Chọn sự kiện để điền lịch</h2><div class="evg">${S.ev.map((x,i)=>`<div class="evc"><button class="open" style="--c:var(${C[i%4]})" data-a="open" data-i="${x.id}">${esc(x.name)}</button>${isAd()?`<button class="btn s" data-a="copy" data-i="${x.id}">Sao chép link sự kiện</button>`:''}</div>`).join('')}</div>`;
       const note=ev.note&&ev.note.trim()?`<section class="ntc"><h3>📌 Thông tin quan trọng</h3><p>${esc(ev.note)}</p></section>`:'';
-      const tg=isSt()?`<div class="pills" style="margin-bottom:6px">${[['avail','Điền lịch rảnh'],['att','Điểm danh']].map(([k,l])=>`<button data-a="hm" data-i="${k}" class="${U.hm===k?'on':''}">${l}</button>`).join('')}</div>${U.hm==='att'?`<div style="margin-bottom:8px"><button class="btn s" data-a="camAtt">📷 Điểm danh bằng khuôn mặt</button></div>`:''}`:'';
+      const tg=isSt()?`<div class="pills" style="margin-bottom:6px">${[['avail','Điền lịch rảnh'],['att','Điểm danh']].map(([k,l])=>`<button data-a="hm" data-i="${k}" class="${U.hm===k?'on':''}">${l}</button>`).join('')}</div>${U.hm==='att'?`<div class="f" style="margin-bottom:8px"><button class="btn s" data-a="camAtt">📷 Điểm danh bằng khuôn mặt</button><button class="btn s" data-a="xl">⬇ Xuất Excel</button></div>`:''}`:'';
       return `<div class="f" style="margin-bottom:8px;align-items:center"><button class="btn s" data-a="back">← Tất cả sự kiện</button><h2 style="font-size:22px">${esc(ev.name)}</h2>${isAd()?`<button class="btn s" data-a="copy" data-i="${ev.id}">Sao chép link</button>`:''}</div>${meta(ev)}${note}${tg}${grid(ev,U.hm)}`;
     };
     const sel=(tt,title,view)=>{
@@ -685,6 +745,7 @@ document.addEventListener('click',x=>{
   else if(a==='face')return camOpen('enr',d.i);
   else if(a==='faceEnc')return faceEnc();
   else if(a==='camAtt')return camOpen('att',e&&e.id);
+  else if(a==='xl')return xlExport(e);
   else if(a==='pw'){const p=prompt('Mật khẩu mới cho '+(d.u||d.i)+' (không giới hạn ký tự):');if(!p)return;const s=salt();sha(s+p).then(h=>w('PATCH','/accounts/'+enc(d.i),{salt:s,hash:h})).then(()=>toast('Đã đổi mật khẩu.'));return}
   else if(a==='del'){
     const k=d.t+d.i;if(U.arm!==k){U.arm=k;return render(1)}U.arm=null;
